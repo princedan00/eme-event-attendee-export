@@ -1,12 +1,15 @@
 <?php
 /**
- * Uninstall: this plugin creates no tables and stores no options, so
- * there is nothing to clean up. This file exists only so the uninstall
- * is explicit — deleting the plugin removes it completely.
+ * Uninstall: remove all plugin options and clear the scheduled cleanup
+ * cron event so deleting the plugin leaves nothing behind.
  */
 
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
-// Nothing to delete: no options, no tables, no transients, no uploads.
+delete_option( 'emea_cleanup_settings' );
+delete_option( 'emea_archived_booking_counts' );
+delete_option( 'emea_cleanup_log' );
+
+wp_clear_scheduled_hook( 'emea_daily_attendee_cleanup' );

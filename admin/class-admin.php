@@ -39,6 +39,7 @@ class EMEA_Export_Admin {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'maybe_show_eme_missing_notice' ) );
 		add_action( 'admin_init', array( __CLASS__, 'handle_download' ) );
+		add_action( 'admin_init', array( __CLASS__, 'handle_cleanup_actions' ) );
 	}
 
 	/**
@@ -149,6 +150,73 @@ class EMEA_Export_Admin {
 	}
 
 	/**
+	 * Handle Scheduled Cleanup settings save and manual run requests.
+	 */
+	public static function handle_cleanup_actions() {
+		// Save cleanup settings.
+		if ( isset( $_POST['emea_save_cleanup_settings'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( ! current_user_can( self::CAPABILITY ) ) {
+				wp_die( esc_html__( 'You do not have permission to change cleanup settings.', 'eme-event-attendee-export' ) );
+			}
+			check_admin_referer( 'emea_save_cleanup_settings' );
+
+			$raw = array(
+				'enabled'         => ! empty( $_POST['emea_cleanup_enabled'] ),
+				'retention_value' => isset( $_POST['emea_retention_value'] ) ? intval( wp_unslash( $_POST['emea_retention_value'] ) ) : 3,
+				'retention_unit'  => isset( $_POST['emea_retention_unit'] ) ? sanitize_key( wp_unslash( $_POST['emea_retention_unit'] ) ) : 'months',
+				'delete_people'   => ! empty( $_POST['emea_delete_people'] ),
+				'retain_summary'  => ! empty( $_POST['emea_retain_summary'] ),
+			);
+
+			EMEA_Cleanup::save_settings( $raw );
+			self::redirect_to_cleanup( 'saved' );
+		}
+
+		// Run cleanup now (manual trigger).
+		if ( isset( $_POST['emea_run_cleanup_now'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( ! current_user_can( self::CAPABILITY ) ) {
+				wp_die( esc_html__( 'You do not have permission to run attendee cleanup.', 'eme-event-attendee-export' ) );
+			}
+			check_admin_referer( 'emea_run_cleanup_now' );
+
+			if ( ! self::eme_active() ) {
+				self::redirect_to_cleanup( 'eme_missing' );
+			}
+
+			$result = EMEA_Cleanup::run( null, 'manual' );
+			self::redirect_to_cleanup(
+				'ran',
+				array(
+					'events'   => $result['events_cleaned'],
+					'bookings' => $result['bookings_deleted'],
+					'answers'  => $result['answers_deleted'],
+					'people'   => $result['people_deleted'],
+				)
+			);
+		}
+	}
+
+	/**
+	 * Redirect back to the Scheduled Cleanup tab with a notice state.
+	 *
+	 * @param string $state Notice state ('saved', 'ran', 'eme_missing').
+	 * @param array  $extra Optional extra query parameters.
+	 */
+	private static function redirect_to_cleanup( $state, $extra = array() ) {
+		$args = array_merge(
+			array(
+				'page'         => self::PAGE_SLUG,
+				'tab'          => 'cleanup',
+				'emea_cleanup' => $state,
+			),
+			$extra
+		);
+		$url  = add_query_arg( $args, admin_url( 'admin.php' ) );
+		wp_safe_redirect( $url );
+		exit;
+	}
+
+	/**
 	 * Redirect back to the page with a notice state.
 	 *
 	 * @param string $state  Notice state.
@@ -168,12 +236,17 @@ class EMEA_Export_Admin {
 	}
 
 	/**
-	 * Render the export page.
+	 * Render the export / scheduled cleanup admin page.
 	 */
 	public static function render_page() {
 		if ( ! current_user_can( self::CAPABILITY ) ) {
 			wp_die( esc_html__( 'You do not have permission to view this page.', 'eme-event-attendee-export' ) );
 		}
-		require EMEA_EXPORT_DIR . 'admin/views/export.php';
+		$active_tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'export'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( 'cleanup' === $active_tab ) {
+			require EMEA_EXPORT_DIR . 'admin/views/cleanup.php';
+		} else {
+			require EMEA_EXPORT_DIR . 'admin/views/export.php';
+		}
 	}
 }

@@ -22,14 +22,26 @@ $emea_from          = is_wp_error( $emea_range ) ? null : $emea_range['from'];
 $emea_to            = is_wp_error( $emea_range ) ? null : $emea_range['to'];
 $emea_eme_active    = EMEA_Export_Admin::eme_active();
 $emea_summary       = $emea_eme_active ? EMEA_Exporter::get_event_summaries( $emea_from, $emea_to ) : array();
+$emea_archived      = EMEA_Cleanup::get_archived_counts();
 $emea_zip_available = class_exists( 'ZipArchive' );
+$emea_export_url    = admin_url( 'admin.php?page=' . EMEA_Export_Admin::PAGE_SLUG );
+$emea_cleanup_url   = admin_url( 'admin.php?page=' . EMEA_Export_Admin::PAGE_SLUG . '&tab=cleanup' );
 $emea_reasons       = array(
 	'invalid_date'   => __( 'Dates must be real calendar dates in YYYY-MM-DD form.', 'eme-event-attendee-export' ),
 	'reversed_range' => __( 'The From date must be on or before the To date.', 'eme-event-attendee-export' ),
 );
 ?>
 <div class="wrap emea-wrap">
-	<h1><?php esc_html_e( 'Event Attendee Export', 'eme-event-attendee-export' ); ?></h1>
+	<h1><?php esc_html_e( 'Event Attendee Export & Cleanup', 'eme-event-attendee-export' ); ?></h1>
+
+	<nav class="nav-tab-wrapper emea-nav-tabs" aria-label="<?php esc_attr_e( 'Plugin sections', 'eme-event-attendee-export' ); ?>">
+		<a href="<?php echo esc_url( $emea_export_url ); ?>" class="nav-tab nav-tab-active">
+			<?php esc_html_e( 'Export Attendees', 'eme-event-attendee-export' ); ?>
+		</a>
+		<a href="<?php echo esc_url( $emea_cleanup_url ); ?>" class="nav-tab">
+			<?php esc_html_e( 'Scheduled Cleanup', 'eme-event-attendee-export' ); ?>
+		</a>
+	</nav>
 	<p class="description">
 		<?php esc_html_e( 'Export who attended each event: one Excel workbook per event, named after the event, zipped into a single download. Each workbook lists the people who booked that event — one row per booking — with name, email, phone, seats, status, waiting list, paid, booking date, comment, and the custom answers from the booking form. Approved, pending and awaiting-confirmation bookings are included; trashed bookings are left out. Events with no bookings still get a workbook, with just the header row.', 'eme-event-attendee-export' ); ?>
 	</p>
@@ -126,7 +138,21 @@ $emea_reasons       = array(
 							<tr data-emea-export-page="<?php echo esc_attr( $emea_page ); ?>">
 								<th scope="row" class="check-column"><input type="checkbox" name="emea_event_ids[]" value="<?php echo esc_attr( $emea_event['id'] ); ?>" /></th>
 								<td><strong><?php echo esc_html( $emea_event['name'] ); ?></strong></td>
-								<td><?php echo esc_html( number_format_i18n( $emea_event['count'] ) ); ?></td>
+								<td>
+									<?php echo esc_html( number_format_i18n( $emea_event['count'] ) ); ?>
+									<?php if ( isset( $emea_archived[ $emea_event['id'] ] ) ) : ?>
+										<span class="emea-archived-pill" title="<?php echo esc_attr( sprintf( __( 'Cleaned on %s — anonymized count retained (zero personal data)', 'eme-event-attendee-export' ), $emea_archived[ $emea_event['id'] ]['cleaned_at'] ) ); ?>">
+											<?php
+											printf(
+												/* translators: 1: archived booking count, 2: archived seat count. */
+												esc_html__( '%1$s archived · %2$s seats', 'eme-event-attendee-export' ),
+												esc_html( number_format_i18n( $emea_archived[ $emea_event['id'] ]['bookings'] ) ),
+												esc_html( number_format_i18n( $emea_archived[ $emea_event['id'] ]['seats'] ) )
+											);
+											?>
+										</span>
+									<?php endif; ?>
+								</td>
 								<td class="emea-export-date">
 									<?php if ( null === $emea_event['start'] ) : ?>
 										&mdash;

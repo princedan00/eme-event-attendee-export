@@ -82,4 +82,11 @@ if ( ! function_exists( 'esc_sql' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wp_parse_args' ) ) {
+	function wp_parse_args( $args, $defaults = array() ) {
+		return array_merge( $defaults, is_array( $args ) ? $args : array() );
+	}
+}
+
 require_once __DIR__ . '/../includes/class-exporter.php';
+require_once __DIR__ . '/../includes/class-cleanup.php';

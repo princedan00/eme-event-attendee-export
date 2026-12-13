@@ -1,4 +1,4 @@
-# EME Event Attendee Export — WordPress Plugin (v1.1.0)
+# EME Event Attendee Export — WordPress Plugin (v1.2.0)
 
 **What it is:** a small standalone WordPress plugin that exports, for each
 Event Made Easy event, which people booked it — one real `.xlsx` workbook
@@ -101,10 +101,12 @@ live test in the steps above.
 
 ## Files
 
-- `eme-event-attendee-export.php` — bootstrap
+- `eme-event-attendee-export.php` — bootstrap & deactivation hook
 - `includes/class-exporter.php` — summaries, columns, XLSX + ZIP builder
-- `admin/class-admin.php` — menu, download handler, nonces, capability
-- `admin/views/export.php` — event list page
-- `assets/js/export.js`, `assets/css/export.css` — paging/selection
+- `includes/class-cleanup.php` — scheduled & manual attendee cleanup engine
+- `admin/class-admin.php` — menu, download & cleanup handlers, nonces, capability
+- `admin/views/export.php` — event list & export tab
+- `admin/views/cleanup.php` — scheduled cleanup settings, dry-run preview, and log tab
+- `assets/js/export.js`, `assets/css/export.css` — paging/selection & UI styles
 - `readme.txt`, `uninstall.php`, `phpcs.xml`
 - `tests/` — PHPUnit tests + bootstrap (WP stubs)
